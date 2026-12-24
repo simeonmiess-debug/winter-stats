@@ -35,7 +35,7 @@ td.det{background:#f5f7fb;padding:10px;text-align:left!important;white-space:nor
  <div class="two"><section><h2>Wie weit kommen die Spieler?</h2><p>Anteil aller Spieler in der Auswahl</p><div class="fu" id="fu"></div></section>
  <section><h2>Wo hören sie auf?</h2><p>Letzter Ort von Spielern, die seit über einer Stunde weg sind</p><div class="fu" id="st"></div></section></div>
  <section><h2>Strecken</h2><p>Viele Abbrüche, DSQ oder Stürze bedeuten: zu schwer. Auf eine Spalte tippen zum Sortieren.</p><div class="tw"><table id="tt"></table></div></section>
- <section><h2>Spieler</h2><p>Auf einen Spieler tippen für seine Rekorde.</p><div class="f"><input id="su" inputmode="numeric" placeholder="Nummer suchen"></div><div class="tw"><table id="pt"></table></div><button id="more" class="hid">Mehr anzeigen</button></section>
+ <section><h2>Spieler</h2><p>Auf einen Spieler tippen für seine Rekorde.</p><div class="f"><input id="su" placeholder="Nummer oder Name"></div><div class="tw"><table id="pt"></table></div><button id="more" class="hid">Mehr anzeigen</button></section>
  <div class="f"><button id="full">Alles neu laden</button><button id="out">Abmelden</button></div>
 </div></main>
 <script>
@@ -43,7 +43,7 @@ const NM={"t":{"dh_streif":["Hohenalm","Downhill","abfahrt"],"dh_lauberhorn":["B
 const C=Object.assign({key:'AIzaSyBLxLZXNwftwyd1KrcIxEWl-_e2S-g5i80',mail:'admin@wintergames.example',auth:'https://identitytoolkit.googleapis.com/v1',token:'https://securetoken.googleapis.com/v1',fs:'https://firestore.googleapis.com/v1',db:'projects/winter-games-3d-ranking/databases/(default)/documents',poll:30000,page:300},window.__cfg||{});
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const LS={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
-let tok=null,exp=0,P=new Map(),cur='',busy=0,F={d:'7',v:'all'},TS=['starts',-1],PS=['last',-1],lim=50,open1=null;
+let tok=null,exp=0,P=new Map(),cur='',busy=0,F={d:'7',v:'all'},TS=['starts',-1],PS=['last',-1],lim=50,open1=null,NA=new Map(),nac='';
 /* Zwischenspeicher im Browser: es werden nur geaenderte Spieler neu geladen */
 const DB=(()=>{let p=null;const o=()=>p||(p=new Promise(r=>{try{const q=indexedDB.open('wg3dstat',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);}catch(e){r(null)}}));
  return {get:async k=>{const d=await o();if(!d)return null;return new Promise(r=>{const q=d.transaction('s').objectStore('s').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);});},put:async(k,v)=>{const d=await o();if(d)try{d.transaction('s','readwrite').objectStore('s').put(v,k)}catch(e){}}};})();
@@ -65,6 +65,11 @@ async function load(full){if(busy)return;busy=1;try{
     if(c)q.where={fieldFilter:{field:{fieldPath:'last'},op:'GREATER_THAN',value:{timestampValue:c}}};
     const r=(await post(C.fs+'/'+C.db+':runQuery',{structuredQuery:q},t)).filter(x=>x.document);
     r.forEach(x=>{const o=conv(x.document);N.set(o.id,o);c=x.document.fields.last.timestampValue;});if(r.length<C.page)break;}
+  /* CrazyGames-Namen: nur wer im Spiel der Rangliste beigetreten ist */
+  try{const M=full?new Map():NA;let k=full?'':nac;for(let i=0;i<20;i++){const q={select:{fields:[{fieldPath:'n'},{fieldPath:'last'}]},from:[{collectionId:'rank'}],orderBy:[{field:{fieldPath:'last'},direction:'ASCENDING'}],limit:C.page};
+    if(k)q.where={fieldFilter:{field:{fieldPath:'last'},op:'GREATER_THAN',value:{timestampValue:k}}};
+    const r=(await post(C.fs+'/'+C.db+':runQuery',{structuredQuery:q},t)).filter(x=>x.document);r.forEach(x=>{M.set(x.document.name.split('/').pop(),str(x.document.fields.n));k=x.document.fields.last.timestampValue;});if(r.length<C.page)break;}
+   NA=M;nac=k;DB.put('n',{cur:nac,list:[...NA]});}catch(e){}
   P=N;cur=c;if(full)LS.s('wgs_full',Date.now());DB.put('p',{cur,list:[...P.values()]});
   $('stand').textContent='Stand '+new Date().toLocaleTimeString('de-CH')+' · aktualisiert sich selbst';$('login').classList.add('hid');$('app').classList.remove('hid');draw();
  }catch(e){if(e.login)return show();const m=e.code===403?'Kein Zugriff. Sind die Regeln in Firebase schon eingefügt?':(e.code===429?'Gratis-Kontingent für heute ist aufgebraucht.':'Laden hat nicht geklappt: '+e.message);$('stand').textContent=m;$('msg').textContent=m;if(!P.size)$('login').classList.remove('hid');}finally{busy=0;}}
@@ -99,9 +104,9 @@ function draw(){const all=[...P.values()],today=dayN(0);
  const T={};L.forEach(p=>{for(const k in p.tr){const a=p.tr[k],t=T[k]||(T[k]={k,pl:0,a:Array(11).fill(0),b:0});t.pl++;a.forEach((v,i)=>{if(i!==3)t.a[i]+=v;});if(a[3]&&(!t.b||a[3]<t.b))t.b=a[3];if(a[2])t.c=(t.c||0)+cnt(a);}});
  const q=(x,y)=>y?x/y:0,red=(x,y,l)=>'<span class="'+(y>=5&&x/y>=l?'bad':'')+'">'+pc(x,y)+'</span>';
  table('tt',[['name','Strecke',t=>tname(t.k),t=>esc(tname(t.k))],['starts','Gefahren',t=>t.a[0]],['pl','Spieler',t=>t.pl],['best','Bestzeit',t=>t.b||9e9,t=>tm(t.b)],['avg','Schnitt',t=>q(t.a[2],t.c),t=>tm(q(t.a[2],t.c))],['dsq','DSQ',t=>q(t.a[7],t.a[0]),t=>red(t.a[7],t.a[0],.3)],['quit','Abgebrochen',t=>q(t.a[6],t.a[0]),t=>red(t.a[6],t.a[0],.3)],['fall','Stürze pro Lauf',t=>q(t.a[5],t.a[0]),t=>q(t.a[5],t.a[0]).toFixed(1)],['miss','Tore verpasst pro Lauf',t=>q(t.a[4],t.a[0]),t=>q(t.a[4],t.a[0]).toFixed(1)]],Object.values(T),TS,draw);
- const su=$('su').value.trim(),R=su?all.filter(p=>String(p.n).includes(su)):L;
- table('pt',[['n','Spieler',p=>p.n,p=>'Player '+p.n],['last','Zuletzt',p=>p.last,p=>onl(p)?'<span class="on1">online</span>':ago(p.last)],['play','Spielzeit',p=>p.play,p=>dur(p.play)],['days','Tage',p=>p.days.length],['races','Rennen',p=>p.q+p.s],['wins','Siege',p=>p.wins],['lg','Liga',p=>p.lg,p=>esc(NM.lg[p.lg]||p.lg+1)],['mon','Geld',p=>p.mon,p=>p.mon.toLocaleString('de-CH')],['dev','Gerät',p=>p.dev,p=>p.dev==='phone'?'Handy':'Laptop']],R,PS,draw,1);
+ const su=$('su').value.trim(),R=su?all.filter(p=>String(p.n).includes(su)||(NA.get(p.id)||'').toLowerCase().includes(su.toLowerCase())):L;
+ table('pt',[['n','Spieler',p=>p.n,p=>'Player '+p.n+(NA.get(p.id)?' · <b>'+esc(NA.get(p.id))+'</b>':'')],['last','Zuletzt',p=>p.last,p=>onl(p)?'<span class="on1">online</span>':ago(p.last)],['play','Spielzeit',p=>p.play,p=>dur(p.play)],['days','Tage',p=>p.days.length],['races','Rennen',p=>p.q+p.s],['wins','Siege',p=>p.wins],['lg','Liga',p=>p.lg,p=>esc(NM.lg[p.lg]||p.lg+1)],['mon','Geld',p=>p.mon,p=>p.mon.toLocaleString('de-CH')],['dev','Gerät',p=>p.dev,p=>p.dev==='phone'?'Handy':'Laptop']],R,PS,draw,1);
  $('pt').querySelectorAll('tr.pl').forEach(t=>t.onclick=()=>{open1=open1===t.dataset.i?null:t.dataset.i;draw();});$('more').classList.toggle('hid',R.length<=lim);}
 $('more').onclick=()=>{lim+=100;draw();};$('su').oninput=()=>draw();$('full').onclick=()=>load(1);$('out').onclick=()=>{LS.s('wgs_rt',null);token.rt=null;show();P=new Map();cur='';LS.s('wgs_full',null);DB.put('p',null);};
-(async()=>{const c=await DB.get('p');if(c&&c.list&&LS.g('wgs_rt')){P=new Map(c.list.map(p=>[p.id,p]));cur=c.cur;}load();setInterval(()=>{if(document.visibilityState==='visible'&&(LS.g('wgs_rt')||token.rt)&&$('login').classList.contains('hid'))load();},C.poll);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('login').classList.contains('hid'))load();});})();
+(async()=>{const c=await DB.get('p'),nn=await DB.get('n');if(nn&&nn.list){NA=new Map(nn.list);nac=nn.cur;}if(c&&c.list&&LS.g('wgs_rt')){P=new Map(c.list.map(p=>[p.id,p]));cur=c.cur;}load();setInterval(()=>{if(document.visibilityState==='visible'&&(LS.g('wgs_rt')||token.rt)&&$('login').classList.contains('hid'))load();},C.poll);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('login').classList.contains('hid'))load();});})();
 </script></body></html>
