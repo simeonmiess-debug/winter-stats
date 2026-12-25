@@ -131,6 +131,8 @@ function retD(L,n){const o=L.filter(p=>p.fst&&p.fst<dayN(n));const nx=(s,k)=>{fo
  dy ab Version 55: [Rennen, aktive Sekunden, sichtbare Sekunden, Starts, Starts ab 1 Minute] je Tag. Aeltere Eintraege haben 2 Werte und zaehlen hier nicht.
  Alte Messung: Besuche (vis) mit aktiver Zeit, nur Spieler vor Version 55. Alt und neu werden nie zusammengezaehlt. */
 const LD={},NEW55=p=>p.v>=55;
+/* Zaehler der Kacheln 'Zahlen wie bei CrazyGames' bei 0 gestartet: zaehlt nur ab diesem Tag (zum Zuruecksetzen hier das Datum aendern) */
+const CUT='2026-12-25';
 function playN(L,D){let s=0,n=0,m=0;for(const p of L)for(const k in p.dy){const a=p.dy[k];if(Array.isArray(a)&&a.length>=5&&(!D||D.has(k))){s+=+a[2]||0;n+=+a[3]||0;m+=+a[4]||0;}}return {s,n,m,neu:1};}
 function playO(L){let s=0,n=0,m=0;for(const p of L){if(NEW55(p))continue;if(p.vis.length){n+=p.vis.length;p.vis.forEach(x=>{s+=x;if(x>=60)m++;});}else if(p.sess>0&&p.play>0){const a=p.play/p.sess;s+=p.play;n+=p.sess;if(a>=60)m+=p.sess;}}return {s,n,m};}
 /* neue Messung, sobald genug Starts da sind, sonst die alte */
@@ -141,10 +143,10 @@ const mins=s=>s<60?Math.round(s)+' s':(s/60).toFixed(1)+' min',pc1=r=>r[1]?(r[0]
 /* Laden nur ab Version 55: wer in den ersten Sekunden geht, schickt keine Spielzeit, zaehlt hier aber als Start */
 async function cnt55(w,t){const V=[...new Set([...P.values()].map(p=>p.v))].filter(v=>v>=55).sort((a,b)=>b-a).slice(0,5);return (await Promise.all(V.map(v=>cntL({...w,v:String(v)},t)))).reduce((a,b)=>a+b,0);}
 async function loadY(){const k=F.v,c=LD[k],d=dayN(1);if(c&&c.d===d&&Date.now()-c.t<18e5)return;LD[k]={d,t:Date.now(),r:c&&c.d===d?c.r:null};try{const t=await token(),v=F.v==='all'?{}:{dev:F.v};LD[k].r=await Promise.all([cntL({...v,d},t),cntL({...v,d,st:1},t),cnt55({...v,d},t),cnt55({...v,d,st:1},t)]);clearTimeout(LC.tm);LC.tm=setTimeout(draw,30);}catch(e){}}
-function cgTiles(dv,ld){const T=today0(),Y=dayN(1),n=F.d==='1'?1:7,ds=F.d==='all'?null:Array.from({length:n},(_,i)=>dayN(i)),S=ds&&new Set(ds),K=ds&&new Set(ds.map(d=>d.slice(5))),act=ds?dv.filter(p=>ds.some(d=>had(p,d))):dv,actY=dv.filter(p=>had(p,Y));loadY();const ly=(LD[F.v]||{}).r;
- const A=plays(act,K),B=A.neu?playN(actY,new Set([Y.slice(5)])):playO(actY),av=x=>x.n?x.s/x.n:0,l55=ld&&[ld[10],ld[11]],y55=ly&&[ly[2],ly[3]],all=(x,l)=>x.neu&&l&&l[1]>x.n?{...x,n:l[1]}:x,A1=all(A,l55),B1=all(B,y55),old=!A.neu?'alte Messung, eher zu tief · ':'';
+function cgTiles(dv,ld){const T=today0(),Y=dayN(1),n=F.d==='1'?1:7,ds=(F.d==='all'?Array.from({length:400},(_,i)=>dayN(i)):Array.from({length:n},(_,i)=>dayN(i))).filter(d=>d>=CUT),S=ds&&new Set(ds),K=ds&&new Set(ds.map(d=>d.slice(5))),act=ds?dv.filter(p=>ds.some(d=>had(p,d))):dv,actY=Y>=CUT?dv.filter(p=>had(p,Y)):[];loadY();const ly=Y>=CUT?(LD[F.v]||{}).r:null;if(F.d!=='1')ld=null;const dvc=dv.filter(p=>p.fst>=CUT);
+ const A=playN(act,K),B=A.neu?playN(actY,new Set([Y.slice(5)])):playO(actY),av=x=>x.n?x.s/x.n:0,l55=ld&&[ld[10],ld[11]],y55=ly&&[ly[2],ly[3]],all=(x,l)=>x.neu&&l&&l[1]>x.n?{...x,n:l[1]}:x,A1=all(A,l55),B1=all(B,y55),old=!A.neu?'alte Messung, eher zu tief · ':'';
  const cv=(x,l,l5)=>x.n<10?null:x.neu?(l5&&l5[0]?Math.min(1,x.m/Math.max(l5[0],x.n)):null):l&&l[0]?x.m/x.n*l[1]/l[0]:null,ca=cv(A,ld,l55),cb=cv(B,ly,y55);
- const coh=(k,s)=>F.d==='all'?null:new Set(Array.from({length:F.d==='1'?1:7},(_,i)=>dayN(k+1+i+(s||0)))),r1=retX(dv,1,coh(1)),r1y=retX(dv,1,new Set([dayN(3)])),r1x=retX(dv,1,new Set([dayN(2)])),r7=retX(dv,7,coh(7)),r7x=retX(dv,7,new Set([dayN(8)])),r7y=retX(dv,7,new Set([dayN(9)]));
+ const coh=(k,s)=>F.d==='all'?null:new Set(Array.from({length:F.d==='1'?1:7},(_,i)=>dayN(k+1+i+(s||0)))),r1=retX(dvc,1,coh(1)),r1y=retX(dvc,1,new Set([dayN(3)])),r1x=retX(dvc,1,new Set([dayN(2)])),r7=retX(dvc,7,coh(7)),r7x=retX(dvc,7,new Set([dayN(8)])),r7y=retX(dvc,7,new Set([dayN(9)]));
  const nw=ds?act.filter(p=>S.has(p.fst)||(p.fst>T&&S.has(T))).length:0,nwY=actY.filter(p=>p.fst===Y).length,few=x=>x<50?' (noch wenig)':'';
  const back=ds?act.length-nw:act.filter(p=>p.days.length>1).length,backY=actY.length-nwY,rp=(a,b)=>b?(a/b*100).toFixed(1)+' %':'–',cls=(v,z)=>v==null?'':v>=z?'ok':'no',one=F.d==='1',vs=(a,b,f)=>b==null||!b?'gestern –':one&&a!=null?arrow(a,b,f):'gestern '+f(b);
  const X=[
