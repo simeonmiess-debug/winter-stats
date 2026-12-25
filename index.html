@@ -35,14 +35,15 @@ details details{border-color:#cfd7e4}details details summary{font-size:15px;min-
 #pv h1{font-size:24px;margin:10px 0 2px}.jr{margin:0;padding:0;list-style:none}.jr li{padding:8px 0;border-bottom:1px solid var(--line)}.lst{display:flex;gap:6px;flex-wrap:wrap}
 #login{max-width:360px;margin:60px auto;background:#fff;border:1px solid var(--line);padding:20px;display:grid;gap:10px}#msg{color:var(--red);min-height:20px;font-size:14px}.hid{display:none!important}
 .db h3,section h3{font-size:15px;margin:14px 0 6px}td:first-child{white-space:normal;min-width:110px}.cm td,.cm th{white-space:normal}.fu u.z{visibility:hidden}
-@media(max-width:700px){.fu em{grid-column:2}.fu{grid-auto-flow:row;grid-template-columns:1fr auto;gap:2px 8px}.fu u{grid-column:1/3;grid-row:auto;order:0;height:12px;margin-bottom:7px}.fu u.z{display:none}.fu span,.fu em{grid-row:auto}.fu .r{display:contents}main{padding:10px}.db{padding:2px 8px 10px}details details .db{padding:2px 6px 8px}.k{grid-template-columns:1fr 1fr}.k b{font-size:24px}th,td{padding:7px 5px;font-size:13px}.f i{width:100%;height:0}.tw{background:linear-gradient(#fff,#fff) 0 0/20px 100% no-repeat local,linear-gradient(#fff,#fff) 100% 0/20px 100% no-repeat local,linear-gradient(#c3ccdb,#c3ccdb) 100% 0/3px 100% no-repeat scroll #fff}}
+.k.cg{grid-template-columns:repeat(4,1fr)}.cg div{border-top:4px solid var(--ink)}.cg div.ok{border-top-color:var(--grn)}.cg div.no{border-top-color:var(--red)}.cg b{font-size:34px}.cg small{display:block}.cg small+small{margin-top:3px}
+@media(max-width:700px){.fu em{grid-column:2}.fu{grid-auto-flow:row;grid-template-columns:1fr auto;gap:2px 8px}.fu u{grid-column:1/3;grid-row:auto;order:0;height:12px;margin-bottom:7px}.fu u.z{display:none}.fu span,.fu em{grid-row:auto}.fu .r{display:contents}main{padding:10px}.k.cg{grid-template-columns:1fr 1fr}.db{padding:2px 8px 10px}details details .db{padding:2px 6px 8px}.k{grid-template-columns:1fr 1fr}.k b{font-size:24px}th,td{padding:7px 5px;font-size:13px}.f i{width:100%;height:0}.tw{background:linear-gradient(#fff,#fff) 0 0/20px 100% no-repeat local,linear-gradient(#fff,#fff) 100% 0/20px 100% no-repeat local,linear-gradient(#c3ccdb,#c3ccdb) 100% 0/3px 100% no-repeat scroll #fff}}
 </style></head><body>
 <header><b>Winter Games 3D · Statistik</b><span id="stand"></span></header>
 <main>
 <form id="login" class="hid"><b>Anmelden</b><input id="pw" type="password" placeholder="Passwort" autocomplete="current-password"><button class="pri">Anmelden</button><div id="msg" role="alert"></div></form>
 <div id="app" class="hid">
- <div id="ov"><div class="f" id="fil"></div><h2>Heute gegen gestern</h2><p class="note" id="hgn"></p><div class="k" id="hg"></div><div class="big" id="prob"></div>
- <div class="k" id="kpi"></div><section><h2>Neue Spieler: wer schafft die ersten Rennen?</h2><p>Nur Spieler, die mit Version 49 oder später neu angefangen haben</p><div class="fu" id="g3"></div></section>
+ <div id="ov"><div class="f" id="fil"></div><h2>Zahlen wie bei CrazyGames</h2><p class="note" id="cgn"></p><div class="k cg" id="cg"></div><div class="big" id="prob"></div>
+ <details data-k="mehr" id="mehr"><summary>Weitere Zahlen<em>gerade online, Rennen, Spielzeit</em></summary><div class="db"><h3>Heute gegen gestern</h3><p class="note" id="hgn"></p><div class="k" id="hg"></div><h3>In der Auswahl</h3><div class="k" id="kpi"></div></div></details><section><h2>Neue Spieler: wer schafft die ersten Rennen?</h2><p>Nur Spieler, die mit Version 49 oder später neu angefangen haben</p><div class="fu" id="g3"></div></section>
  <div id="secs"></div></div><div id="pv" class="hid"></div>
  <div class="f"><button id="full">Alles neu laden</button><button id="out">Abmelden</button></div>
 </div></main>
@@ -126,12 +127,42 @@ function problem(N,ld){if(N.length<10)return 'Noch zu wenig neue Spieler für ei
  const l=ld&&ld[0]>=50?(ld[0]-ld[1])/ld[0]:0;if(l>b[0]/N.length)return 'Grösstes Problem: '+Math.round(l*100)+' % gehen, bevor das Spiel fertig geladen ist.';
  return b[0]?'Grösstes Problem: '+b[0]+' von '+N.length+' neuen Spielern '+b[1]+'.':'Kein grosses Problem bei den neuen Spielern sichtbar.';}
 function retD(L,n){const o=L.filter(p=>p.fst&&p.fst<dayN(n));const nx=(s,k)=>{for(let i=0;i<k;i++)s=plus(s);return s;};return [n===1?o.filter(p=>p.days.includes(plus(p.fst))).length:o.filter(p=>p.days.some(d=>d>p.fst&&d<=nx(p.fst,n))).length,o.length];}
+/* ---- Zahlen wie bei CrazyGames ----
+ dy ab Version 55: [Rennen, aktive Sekunden, sichtbare Sekunden, Starts, Starts ab 1 Minute] je Tag. Aeltere Eintraege haben 2 Werte und zaehlen hier nicht.
+ Alte Messung: Besuche (vis) mit aktiver Zeit, nur Spieler vor Version 55. Alt und neu werden nie zusammengezaehlt. */
+const LD={},NEW55=p=>p.v>=55;
+function playN(L,D){let s=0,n=0,m=0;for(const p of L)for(const k in p.dy){const a=p.dy[k];if(Array.isArray(a)&&a.length>=5&&(!D||D.has(k))){s+=+a[2]||0;n+=+a[3]||0;m+=+a[4]||0;}}return {s,n,m,neu:1};}
+function playO(L){let s=0,n=0,m=0;for(const p of L){if(NEW55(p))continue;if(p.vis.length){n+=p.vis.length;p.vis.forEach(x=>{s+=x;if(x>=60)m++;});}else if(p.sess>0&&p.play>0){const a=p.play/p.sess;s+=p.play;n+=p.sess;if(a>=60)m+=p.sess;}}return {s,n,m};}
+/* neue Messung, sobald genug Starts da sind, sonst die alte */
+function plays(L,D){const a=playN(L,D);if(a.n>=30)return a;const b=playO(L);return b.n>a.n?b:a;}
+function retX(L,k,cs){const nx=s=>{for(let i=0;i<k;i++)s=plus(s);return s;},o=L.filter(p=>p.fst&&p.fst<dayN(k)&&(!cs||cs.has(p.fst)));return [o.filter(p=>p.days.includes(nx(p.fst))).length,o.length];}
+const mins=s=>s<60?Math.round(s)+' s':(s/60).toFixed(1)+' min',pc1=r=>r[1]?(r[0]/r[1]*100).toFixed(1)+' %':'–';
+/* Laden je Tag: gestartet und fertig (gestern eigens, fuer den Vergleich) */
+/* Laden nur ab Version 55: wer in den ersten Sekunden geht, schickt keine Spielzeit, zaehlt hier aber als Start */
+async function cnt55(w,t){const V=[...new Set([...P.values()].map(p=>p.v))].filter(v=>v>=55).sort((a,b)=>b-a).slice(0,5);return (await Promise.all(V.map(v=>cntL({...w,v:String(v)},t)))).reduce((a,b)=>a+b,0);}
+async function loadY(){const k=F.v,c=LD[k],d=dayN(1);if(c&&c.d===d&&Date.now()-c.t<18e5)return;LD[k]={d,t:Date.now(),r:c&&c.d===d?c.r:null};try{const t=await token(),v=F.v==='all'?{}:{dev:F.v};LD[k].r=await Promise.all([cntL({...v,d},t),cntL({...v,d,st:1},t),cnt55({...v,d},t),cnt55({...v,d,st:1},t)]);clearTimeout(LC.tm);LC.tm=setTimeout(draw,30);}catch(e){}}
+function cgTiles(dv,ld){const T=today0(),Y=dayN(1),n=F.d==='1'?1:7,ds=F.d==='all'?null:Array.from({length:n},(_,i)=>dayN(i)),S=ds&&new Set(ds),K=ds&&new Set(ds.map(d=>d.slice(5))),act=ds?dv.filter(p=>ds.some(d=>had(p,d))):dv,actY=dv.filter(p=>had(p,Y));loadY();const ly=(LD[F.v]||{}).r;
+ const A=plays(act,K),B=A.neu?playN(actY,new Set([Y.slice(5)])):playO(actY),av=x=>x.n?x.s/x.n:0,l55=ld&&[ld[10],ld[11]],y55=ly&&[ly[2],ly[3]],all=(x,l)=>x.neu&&l&&l[1]>x.n?{...x,n:l[1]}:x,A1=all(A,l55),B1=all(B,y55),old=!A.neu?'alte Messung, eher zu tief · ':'';
+ const cv=(x,l,l5)=>x.n<10?null:x.neu?(l5&&l5[0]?Math.min(1,x.m/Math.max(l5[0],x.n)):null):l&&l[0]?x.m/x.n*l[1]/l[0]:null,ca=cv(A,ld,l55),cb=cv(B,ly,y55);
+ const coh=(k,s)=>F.d==='all'?null:new Set(Array.from({length:F.d==='1'?1:7},(_,i)=>dayN(k+1+i+(s||0)))),r1=retX(dv,1,coh(1)),r1y=retX(dv,1,new Set([dayN(3)])),r1x=retX(dv,1,new Set([dayN(2)])),r7=retX(dv,7,coh(7)),r7x=retX(dv,7,new Set([dayN(8)])),r7y=retX(dv,7,new Set([dayN(9)]));
+ const nw=ds?act.filter(p=>S.has(p.fst)||(p.fst>T&&S.has(T))).length:0,nwY=actY.filter(p=>p.fst===Y).length,few=x=>x<50?' (noch wenig)':'';
+ const back=ds?act.length-nw:act.filter(p=>p.days.length>1).length,backY=actY.length-nwY,rp=(a,b)=>b?(a/b*100).toFixed(1)+' %':'–',cls=(v,z)=>v==null?'':v>=z?'ok':'no',one=F.d==='1',vs=(a,b,f)=>b==null||!b?'gestern –':one&&a!=null?arrow(a,b,f):'gestern '+f(b);
+ const X=[
+  ['Average Playtime',A.n?mins(av(A1)):'–','Ziel: 10 min oder mehr',vs(av(A1),av(B1),mins),old+'aus '+A1.n+' Starts'+few(A.n),A.n>=30?cls(av(A1),600):''],
+  ['Day 1 Retention',pc1(r1),'Ziel: 10 bis 15 %','letzter fertiger Tag '+pc1(r1x)+', davor '+pc1(r1y),r1[1]?r1[0]+' von '+r1[1]+' neuen Spielern kamen genau am nächsten Tag zurück'+few(r1[1]):'erst 2 Tage nach dem ersten Spielen sichtbar',r1[1]>=30?cls(r1[0]/r1[1],.1):''],
+  ['Conversion (ungefähr)',ca==null?'–':Math.round(ca*100)+' %','Ziel: 80 % oder mehr',vs(ca,cb,x=>Math.round(x*100)+' %'),(ca==null?'noch keine Zahlen':(A.neu?'':'alte Messung · ')+'Anteil der Starts mit mindestens 1 min Spielzeit. Besuche der Spielseite sehen wir nicht'),ca==null||A.n<30?'':cls(ca,.8)],
+  ['Players',act.length,'verschiedene Spieler',vs(act.length,actY.length,String),''],
+  ['New users',ds?nw:dv.length,'zum ersten Mal da',vs(nw,nwY,String),''],
+  ['Returning users',rp(back,act.length),ds?'waren schon früher einmal da':'an mehr als einem Tag da','gestern '+rp(backY,actY.length),back+' von '+act.length+' Spielern'],
+  ['Day 7 Retention',r7[1]?pc1(r7):'noch zu früh','genau 7 Tage später wieder da',r7[1]?'letzter fertiger Tag '+pc1(r7x)+', davor '+pc1(r7y):'erst 8 Tage nach dem ersten Spielen sichtbar',r7[1]?r7[0]+' von '+r7[1]+' neuen Spielern'+few(r7[1]):'']];
+ return X.map(x=>'<div class="'+(x[5]||'')+'"><small>'+x[0]+'</small><b>'+x[1]+'</b><small>'+x[2]+'</small><small>'+x[3]+'</small>'+(x[4]?'<small>'+x[4]+'</small>':'')+'</div>').join('');}
 /* ---- Startseite ---- */
 function draw(){let all=[...P.values()];if(HIDE)all=all.filter(p=>!MINE.includes(String(p.n)));
  if(open1&&P.get(open1)){$('ov').classList.add('hid');$('pv').classList.remove('hid');player(P.get(open1),all);return;}$('ov').classList.remove('hid');$('pv').classList.add('hid');
  const today=today0(),from=F.d==='1'?today:(F.d==='7'?dayN(6):'0'),inD=p=>F.d==='all'||p.days.some(d=>d>=from),dv=all.filter(p=>F.v==='all'||p.dev===F.v),L=dv.filter(inD),N=L.filter(isNew),n=L.length;
  $('fil').innerHTML=[['1','Heute'],['7','7 Tage'],['all','Alle']].map(x=>'<button data-d="'+x[0]+'" class="'+(F.d===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'<i></i>'+[['all','Alle Geräte'],['phone','Handy'],['desktop','Laptop']].map(x=>'<button data-v="'+x[0]+'" class="'+(F.v===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
  const A=dayT(dv,today),B=dayT(dv,dayN(1)),N1=x=>x.toFixed(1),S=String;loads();const ld=(LC[F.d+F.v]||{}).r;
+ $('cg').innerHTML=cgTiles(dv,ld);$('cgn').textContent='Gleich berechnet wie im CrazyGames-Konto, kleine Unterschiede sind normal. CTR sieht nur CrazyGames.';$('mehr').open=OP.has('mehr');
  $('hg').innerHTML=[['Spieler heute',A.n,arrow(A.n,B.n,S)],['Davon neu',A.nw,arrow(A.nw,B.nw,S)],['Rennen pro Spieler',A.k?N1(A.r):'–',A.k?arrow(A.r,B.r,N1):'gestern '+(B.k?N1(B.r):'–')],['Spielzeit pro Spieler',A.k?dur(A.t):'–',A.k?arrow(A.t,B.t,dur):'gestern '+(B.k?dur(B.t):'–')]].map(tile).join('');
  $('hgn').textContent='Heute bis jetzt, gestern der ganze Tag. Rennen und Zeit je Tag: bekannt bei '+A.k+' von '+A.n+' Spielern (heute) und '+B.k+' von '+B.n+' (gestern).';
  $('prob').textContent=problem(N,ld);const r1=retD(L,1);
@@ -207,7 +238,7 @@ const LC={};async function cntL(w,t){const f=Object.entries(w).map(([k,v])=>({fi
  const r=await post(C.fs+'/'+C.db+':runAggregationQuery',{structuredAggregationQuery:{structuredQuery:{from:[{collectionId:'loads'}],...(f.length?{where:{compositeFilter:{op:'AND',filters:f}}}:{})},aggregations:[{alias:'n',count:{}}]}},t);return +r[0].result.aggregateFields.n.integerValue||0;}
 async function loads(){const k=F.d+F.v,c=LC[k];if(c&&Date.now()-c.t<3e5){return;}LC[k]={t:Date.now(),r:c&&c.r};
  try{const t=await token(),v=F.v==='all'?{}:{dev:F.v},days=F.d==='all'?[{}]:Array.from({length:F.d==='1'?1:7},(_,i)=>({d:dayN(i)})),Q=[{},{st:1},{st:1,b:0},{st:1,b:1},{st:1,b:2},{st:1,b:3},{st:1,b:4},{dev:'phone'},{dev:'phone',p:1},{dev:'phone',p:2}];
-  const r=await Promise.all(Q.map(async q=>q.dev&&F.v==='desktop'?0:(await Promise.all(days.map(d=>cntL({...v,...q,...d},t)))).reduce((a,b)=>a+b,0)));LC[k].r=r;if(F.d+F.v===k)paintL(r);
+  const sum=async f=>(await Promise.all(days.map(f))).reduce((a,b)=>a+b,0),r=await Promise.all([...Q.map(async q=>q.dev&&F.v==='desktop'?0:sum(d=>cntL({...v,...q,...d},t))),sum(d=>cnt55({...v,...d},t)),sum(d=>cnt55({...v,...d,st:1},t))]);LC[k].r=r;if(F.d+F.v===k)paintL(r);
  }catch(e){LC[k].t=Date.now()-24e4;LC.e='Noch keine Zahlen ('+(e.code===403?'neue Regeln in Firebase fehlen':e.message)+').';}}
 function paintL(r){LC.e='';LC.last=r;clearTimeout(LC.tm);LC.tm=setTimeout(draw,30);}
 $('full').onclick=()=>load(1);$('out').onclick=()=>{LS.s('wgs_rt',null);token.rt=null;show();P=new Map();cur='';LS.s('wgs_full3',null);DB.put('p',null);};
